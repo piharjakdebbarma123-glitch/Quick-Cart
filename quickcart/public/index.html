@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickCart – Order online, collect in store</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --muted:#6b7280; --brand:#0f766e; --brand-d:#0b5a54; --line:#e5e7eb; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  [hidden] { display:none !important; }
+  button { font:inherit; cursor:pointer; }
+  button.primary { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:9px 14px; font-weight:600; }
+  button.primary:hover { background:var(--brand-d); }
+  button.ghost { background:#fff; border:1px solid var(--line); border-radius:8px; padding:9px 14px; }
+  button.danger { background:#fff; color:var(--bad); border:1px solid #fecaca; border-radius:8px; padding:6px 10px; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  label { display:block; font-size:13px; margin:10px 0 4px; color:var(--muted); }
+  input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  .muted { color:var(--muted); font-size:13px; }
+  .err { color:var(--bad); font-size:13px; min-height:18px; margin-top:8px; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .check { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink); margin:10px 0; } .check input { width:auto; }
+
+  #auth { min-height:100vh; display:grid; place-items:center; padding:20px; background:linear-gradient(135deg,#ccfbf1,#e0f2fe); }
+  .auth-card { background:#fff; border-radius:16px; padding:26px; width:100%; max-width:420px; box-shadow:0 20px 60px rgba(0,0,0,.12); }
+  .auth-card h1 { margin:0 0 4px; font-size:24px; }
+  .tabs { display:flex; background:#f1f5f9; border-radius:10px; padding:4px; margin:14px 0; }
+  .tabs button { flex:1; border:0; background:transparent; padding:8px; border-radius:8px; font-weight:600; color:var(--muted); }
+  .tabs button.on { background:#fff; color:var(--brand-d); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+  header { background:var(--brand); color:#fff; padding:12px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  header .who { font-size:13px; opacity:.9; }
+  header button { background:#fff; color:var(--brand-d); border:0; border-radius:8px; padding:7px 12px; font-weight:600; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .shop { display:grid; grid-template-columns:1fr 340px; gap:20px; }
+  @media (max-width:860px) { .shop { grid-template-columns:1fr; } }
+  .toolbar { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .toolbar input { flex:1; min-width:150px; } .toolbar select { width:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px; }
+  .product { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:6px; }
+  .pic { height:130px; border-radius:8px; background:#f1f5f9; display:grid; place-items:center; font-size:48px; overflow:hidden; position:relative; }
+  .pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; }
+  .product .name { font-weight:600; } .product .cat { font-size:12px; color:var(--muted); }
+  .price { font-weight:700; } .note { font-size:12px; color:var(--muted); margin-top:2px; }
+  .stock { font-size:12px; } .stock.low { color:#b45309; } .stock.out { color:var(--bad); } .stock.ok { color:var(--brand); }
+  aside { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; height:fit-content; position:sticky; top:70px; }
+  aside h2 { margin:0 0 10px; font-size:17px; }
+  .line { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .line .t { flex:1; }
+  .qty { display:flex; align-items:center; gap:6px; }
+  .qty button { width:26px; height:26px; border-radius:6px; border:1px solid var(--line); background:#fff; }
+  .total { display:flex; justify-content:space-between; font-weight:700; margin:12px 0; }
+
+  dialog { border:0; border-radius:14px; padding:22px; max-width:480px; width:92%; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h3 { margin-top:0; }
+  .code { font-size:34px; letter-spacing:6px; font-weight:800; text-align:center; background:#ecfdf5; color:var(--brand-d); border-radius:10px; padding:12px; margin:12px 0; }
+  .order { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; font-size:14px; background:#fff; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; background:#e5e7eb; color:#374151; }
+  .badge.ready, .badge.reserved, .badge.pending_payment { background:#fef3c7; color:#92400e; }
+  .badge.collected { background:#d1fae5; color:#065f46; }
+  .badge.cancelled, .badge.expired, .badge.refund_due { background:#fee2e2; color:#991b1b; }
+  .payopt { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
+  .payopt input { width:auto; margin-top:4px; }
+
+  .stabs { display:flex; gap:8px; margin-bottom:16px; }
+  .stabs button { border:1px solid var(--line); background:#fff; padding:8px 16px; border-radius:99px; font-weight:600; }
+  .stabs button.on { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .plist { display:grid; gap:10px; }
+  .prow { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .prow .pic { width:70px; height:70px; font-size:30px; flex:none; }
+  .prow .info { flex:1; min-width:150px; } .prow .actions { display:flex; gap:8px; }
+  .preview { width:100%; height:150px; border-radius:8px; background:#f1f5f9; display:grid; place-items:center; font-size:50px; overflow:hidden; margin-top:6px; }
+  .preview img { width:100%; height:100%; object-fit:contain; }
+  .ocode { font-size:20px; font-weight:800; letter-spacing:3px; color:var(--brand-d); }
+  .oact { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; align-items:center; } .oact select { width:auto; }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN / SIGN UP ============ -->
+<div id="auth" hidden>
+  <div class="auth-card">
+    <h1>🛒 QuickCart</h1>
+    <div class="muted">Order online, collect in store.</div>
+    <div class="tabs" id="roleTabs">
+      <button data-role="customer" class="on">I'm a customer</button>
+      <button data-role="seller">I'm a seller</button>
+    </div>
+    <div class="tabs" id="modeTabs" style="margin-top:0">
+      <button data-mode="login" class="on">Log in</button>
+      <button data-mode="signup">Sign up</button>
+    </div>
+    <form id="authForm">
+      <div id="signupOnly" hidden>
+        <label>Full name</label><input id="aName" autocomplete="name">
+        <label>Mobile number</label><input id="aPhone" type="tel" maxlength="10" autocomplete="tel">
+        <div id="sellerOnly" hidden>
+          <label>Store name</label><input id="aStore">
+          <label>Store address (shown to customers for pickup)</label><input id="aAddr">
+          <label class="check"><input type="checkbox" id="aStarter" checked> Pre-list common products to get started</label>
+        </div>
+      </div>
+      <label>Email</label><input id="aEmail" type="email" autocomplete="username">
+      <label>Password (min 8 characters)</label><input id="aPass" type="password" autocomplete="current-password">
+      <div class="err" id="authErr"></div>
+      <button class="primary" style="width:100%;margin-top:6px" id="authBtn">Log in</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <header>
+    <h1>🛒 QuickCart</h1>
+    <span class="who" id="who"></span>
+    <button id="ordersBtn" hidden>My orders</button>
+    <button id="logoutBtn">Log out</button>
+  </header>
+
+  <main id="customerView" hidden>
+    <div class="toolbar">
+      <select id="storeSel" style="max-width:260px"></select>
+      <input id="search" placeholder="Search products…">
+      <select id="catSel"></select>
+    </div>
+    <div class="muted" id="storeInfo" style="margin-bottom:10px"></div>
+    <div class="shop">
+      <div class="grid" id="grid"></div>
+      <aside>
+        <h2>Your cart</h2>
+        <div id="cart"></div>
+        <div class="total"><span>Total</span><span id="total">₹0</span></div>
+        <button class="primary" id="checkoutBtn" style="width:100%">Checkout &amp; reserve for pickup</button>
+        <p class="muted">Pay online now, or reserve and pay at the store counter.</p>
+      </aside>
+    </div>
+  </main>
+
+  <main id="sellerView" hidden>
+    <div class="stabs">
+      <button data-tab="products" class="on">My products</button>
+      <button data-tab="orders">Orders</button>
+    </div>
+    <section id="tabProducts">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <div class="muted" id="sellerStoreInfo"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="ghost" id="starterBtn">Add starter products</button>
+          <button class="primary" id="addProdBtn">+ Add product</button>
+        </div>
+      </div>
+      <div class="plist" id="plist"></div>
+      <p class="muted" style="margin-top:14px">Starter products use indicative MRPs from Indian retail listings (Dec 2026). Prices differ by city, pack and date: check each price and set your real stock. Photos come from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (CC BY-SA) when available; otherwise upload your own via Edit.</p>
+    </section>
+    <section id="tabOrders" hidden>
+      <div class="row" style="margin-bottom:12px">
+        <input id="orderFind" placeholder="Search by pickup code, name or mobile…">
+        <button class="ghost" id="orderRefresh" style="flex:none">Refresh</button>
+      </div>
+      <div id="sellerOrders"></div>
+    </section>
+  </main>
+</div>
+
+<!-- product dialog -->
+<dialog id="prodDlg">
+  <h3 id="prodTitle">Add product</h3>
+  <form id="prodForm">
+    <label>Product name</label><input id="pName" required maxlength="80">
+    <div class="row">
+      <div><label>Price (₹)</label><input id="pPrice" type="number" min="0" step="0.01" required></div>
+      <div><label>Stock available</label><input id="pStock" type="number" min="0" step="1" required></div>
+    </div>
+    <label>Category</label><input id="pCat" list="catList" required maxlength="40">
+    <datalist id="catList"></datalist>
+    <label>Picture (optional)</label><input id="pFile" type="file" accept="image/*">
+    <label>Fallback emoji (used if no picture)</label><input id="pEmoji" maxlength="4" placeholder="📦">
+    <div class="preview" id="pPreview">📦</div>
+    <button type="button" class="ghost" id="pRemoveImg" style="margin-top:6px" hidden>Remove picture</button>
+    <div class="err" id="pErr"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="pSave">Save product</button>
+      <button type="button" class="ghost" id="pCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- checkout dialog -->
+<dialog id="checkoutDlg">
+  <h3>Checkout</h3>
+  <div class="muted" id="coSummary"></div>
+  <label>Mobile number for pickup</label><input id="cPhone" type="tel" maxlength="10">
+  <label>How do you want to pay?</label>
+  <label class="payopt" id="optOnline"><input type="radio" name="pm" value="online"><span><b>Pay online now</b><br><span class="muted">UPI, cards, netbanking (secure Razorpay checkout)</span></span></label>
+  <label class="payopt" id="optCounter"><input type="radio" name="pm" value="counter"><span><b>Reserve &amp; pay at the store</b><br><span class="muted">We hold your items; pay by UPI, cash or card when you collect</span></span></label>
+  <div class="err" id="coErr"></div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="payBtn">Continue</button>
+    <button class="ghost" id="coCancel">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="doneDlg">
+  <h3 id="doneTitle">✅ Order confirmed</h3>
+  <p id="doneMsg"></p>
+  <div class="code" id="doneCode"></div>
+  <p class="muted">Show this code at the pickup counter.</p>
+  <button class="primary" onclick="document.getElementById('doneDlg').close()">Done</button>
+</dialog>
+
+<dialog id="ordersDlg">
+  <h3>My orders</h3>
+  <div id="ordersList"></div>
+  <button class="primary" onclick="document.getElementById('ordersDlg').close()">Close</button>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method, credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'QuickCart', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.status = r.status; throw e; }
+  return j;
+}
+
+let config = {}, user = null;
+const STATUS = { pending_payment:'Awaiting payment', ready:'Paid · ready for pickup', reserved:'Reserved · pay at counter',
+  collected:'Collected', cancelled:'Cancelled', expired:'Expired (not paid)', refund_due:'Refund due' };
+const badge = s => `<span class="badge ${esc(s)}">${esc(STATUS[s] || s)}</span>`;
+const picHTML = p => esc(p.emoji || '📦') +
+  (p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
+
+/* ================= AUTH ================= */
+let authRole = 'customer', authMode = 'login';
+function syncAuthUI() {
+  document.querySelectorAll('#roleTabs button').forEach(b => b.classList.toggle('on', b.dataset.role === authRole));
+  document.querySelectorAll('#modeTabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === authMode));
+  $('signupOnly').hidden = authMode !== 'signup';
+  $('sellerOnly').hidden = !(authMode === 'signup' && authRole === 'seller');
+  $('authBtn').textContent = authMode === 'login' ? 'Log in' : 'Create account';
+  $('aPass').autocomplete = authMode === 'login' ? 'current-password' : 'new-password';
+  $('authErr').textContent = '';
+}
+$('roleTabs').onclick = e => { if (e.target.dataset.role) { authRole = e.target.dataset.role; syncAuthUI(); } };
+$('modeTabs').onclick = e => { if (e.target.dataset.mode) { authMode = e.target.dataset.mode; syncAuthUI(); } };
+
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  $('authErr').textContent = ''; $('authBtn').disabled = true;
+  try {
+    const base = { role: authRole, email: $('aEmail').value, password: $('aPass').value };
+    const r = authMode === 'login' ? await api('POST', '/api/login', base)
+      : await api('POST', '/api/signup', { ...base, name: $('aName').value, phone: $('aPhone').value,
+          storeName: $('aStore').value, address: $('aAddr').value, starter: $('aStarter').checked });
+    user = r.user; $('authForm').reset(); showApp();
+  } catch (err) { $('authErr').textContent = err.message; }
+  $('authBtn').disabled = false;
+};
+$('logoutBtn').onclick = async () => {
+  try { await api('POST', '/api/logout', {}); } catch {}
+  user = null; cart = {}; clearInterval(pollTimer);
+  $('app').hidden = true; $('auth').hidden = false; syncAuthUI();
+};
+
+function showApp() {
+  $('auth').hidden = true; $('app').hidden = false;
+  $('who').textContent = `${user.name} · ${user.role === 'seller' ? user.storeName : 'Customer'}`;
+  $('customerView').hidden = user.role !== 'customer';
+  $('sellerView').hidden = user.role !== 'seller';
+  $('ordersBtn').hidden = user.role !== 'customer';
+  if (user.role === 'customer') initCustomer(); else initSeller();
+}
+
+/* ================= SELLER ================= */
+let editingId = null, pendingImg = '', sellerProducts = [], pollTimer = null;
+
+async function initSeller() {
+  $('sellerStoreInfo').textContent = `${user.storeName} – ${user.address}`;
+  await loadSellerProducts(); await loadSellerOrders();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (!$('tabOrders').hidden && !document.hidden) loadSellerOrders(); }, 20000);
+  // starter photos are fetched in the background by the server: look again shortly
+  setTimeout(loadSellerProducts, 6000);
+}
+document.querySelectorAll('.stabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.stabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('tabProducts').hidden = b.dataset.tab !== 'products'; $('tabOrders').hidden = b.dataset.tab !== 'orders';
+  if (b.dataset.tab === 'orders') loadSellerOrders();
+});
+
+async function loadSellerProducts() {
+  try { sellerProducts = (await api('GET', '/api/seller/products')).products; } catch (e) { if (e.status === 401) return location.reload(); }
+  $('catList').innerHTML = [...new Set(sellerProducts.map(p => p.cat))].map(c => `<option value="${esc(c)}">`).join('');
+  $('plist').innerHTML = sellerProducts.length ? sellerProducts.map(p => `
+    <div class="prow">
+      <div class="pic">${picHTML(p)}</div>
+      <div class="info"><b>${esc(p.name)}</b><br><span class="muted">${esc(p.cat)}</span>${p.note ? `<div class="note">Price ref: ${esc(p.note)}</div>` : ''}
+        <br><span class="price">${money(p.price)}</span> ·
+        <span class="stock ${p.stock <= 0 ? 'out' : p.stock <= 3 ? 'low' : 'ok'}">${p.stock <= 0 ? 'Out of stock' : p.stock + ' in stock'}</span></div>
+      <div class="actions"><button class="ghost" data-edit="${esc(p.id)}">Edit</button><button class="danger" data-del="${esc(p.id)}">Delete</button></div>
+    </div>`).join('') : '<p class="muted">No products yet. Click “Add product”.</p>';
+}
+$('plist').onclick = async e => {
+  if (e.target.dataset.edit) openProdDialog(e.target.dataset.edit);
+  if (e.target.dataset.del && confirm('Delete this product?')) {
+    try { await api('DELETE', '/api/seller/products/' + e.target.dataset.del); loadSellerProducts(); } catch (er) { alert(er.message); }
+  }
+};
+$('addProdBtn').onclick = () => openProdDialog(null);
+$('starterBtn').onclick = async () => {
+  try {
+    const r = await api('POST', '/api/seller/starter', {});
+    if (!r.added) return alert('All starter products are already in your list.');
+    await loadSellerProducts(); setTimeout(loadSellerProducts, 6000);
+    alert(`${r.added} starter product(s) added with stock 10. Please review each price and set your real stock.`);
+  } catch (e) { alert(e.message); }
+};
+
+function updatePreview() {
+  $('pPreview').innerHTML = pendingImg ? `<img src="${esc(pendingImg)}" alt="">` : esc($('pEmoji').value || '📦');
+  $('pRemoveImg').hidden = !pendingImg;
+}
+function openProdDialog(id) {
+  editingId = id; $('pErr').textContent = '';
+  const p = id ? sellerProducts.find(x => x.id === id) : null;
+  $('prodTitle').textContent = p ? 'Edit product' : 'Add product';
+  $('pName').value = p ? p.name : ''; $('pPrice').value = p ? p.price : ''; $('pStock').value = p ? p.stock : '';
+  $('pCat').value = p ? p.cat : ''; $('pEmoji').value = p ? (p.emoji || '') : ''; $('pFile').value = '';
+  pendingImg = p ? p.img : ''; updatePreview(); $('prodDlg').showModal();
+}
+$('pEmoji').oninput = updatePreview;
+$('pRemoveImg').onclick = () => { pendingImg = ''; $('pFile').value = ''; updatePreview(); };
+$('pCancel').onclick = () => $('prodDlg').close();
+$('pFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!f.type.startsWith('image/')) { $('pErr').textContent = 'Please choose an image file.'; return; }
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const s = Math.min(1, 480 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    pendingImg = c.toDataURL('image/jpeg', 0.8); URL.revokeObjectURL(url); updatePreview();
+  };
+  img.onerror = () => { $('pErr').textContent = 'Could not read that image.'; };
+  img.src = url;
+};
+$('prodForm').onsubmit = async e => {
+  e.preventDefault(); $('pErr').textContent = ''; $('pSave').disabled = true;
+  const data = { name: $('pName').value, cat: $('pCat').value, price: $('pPrice').value, stock: $('pStock').value,
+                 emoji: $('pEmoji').value || '📦', img: pendingImg };
+  try {
+    if (editingId) await api('PUT', '/api/seller/products/' + editingId, data); else await api('POST', '/api/seller/products', data);
+    $('prodDlg').close(); loadSellerProducts();
+  } catch (err) { $('pErr').textContent = err.message; }
+  $('pSave').disabled = false;
+};
+
+async function loadSellerOrders() {
+  let list = [];
+  try { list = (await api('GET', '/api/seller/orders?q=' + encodeURIComponent($('orderFind').value.trim()))).orders; } catch { return; }
+  $('sellerOrders').innerHTML = list.length ? list.map(o => `
+    <div class="order" data-oid="${esc(o.id)}">
+      <span class="ocode">${esc(o.code)}</span> ${badge(o.status)}<br>
+      ${esc(o.name)} · ${esc(o.phone)} · <b>${money(o.total)}</b>
+      <span class="muted"> · ${o.payMode === 'online' ? 'online' : 'pay at counter'}${o.payMethod ? ' (' + esc(o.payMethod) + ')' : ''}</span><br>
+      <span class="muted">${o.items.map(i => `${i.qty}× ${esc(i.name)}`).join(', ')}</span>
+      <div class="oact">
+        ${o.status === 'reserved' ? `<select data-method><option value="upi">Paid by UPI</option><option value="cash">Paid in cash</option><option value="card">Paid by card</option></select>
+           <button class="primary" data-collect>Take payment &amp; hand over</button>` : ''}
+        ${o.status === 'ready' ? `<button class="primary" data-collect>Hand over</button>` : ''}
+        ${['reserved', 'ready', 'pending_payment'].includes(o.status) ? `<button class="danger" data-cancel>Cancel</button>` : ''}
+      </div>
+      ${o.status === 'refund_due' ? '<div class="note">Refund this payment from your Razorpay dashboard.</div>' : ''}
+    </div>`).join('') : '<p class="muted">No orders found.</p>';
+}
+$('orderFind').oninput = () => { clearTimeout($('orderFind')._t); $('orderFind')._t = setTimeout(loadSellerOrders, 250); };
+$('orderRefresh').onclick = loadSellerOrders;
+$('sellerOrders').onclick = async e => {
+  const card = e.target.closest('.order'); if (!card) return;
+  const id = card.dataset.oid;
+  try {
+    if (e.target.hasAttribute('data-collect')) {
+      const sel = card.querySelector('[data-method]');
+      await api('POST', `/api/seller/orders/${id}/collect`, { method: sel ? sel.value : undefined });
+    } else if (e.target.hasAttribute('data-cancel')) {
+      if (!confirm('Cancel this order and put the items back in stock? If the customer already paid online you must refund them from Razorpay.')) return;
+      await api('POST', `/api/orders/${id}/cancel`, {});
+    } else return;
+    loadSellerOrders();
+  } catch (er) { alert(er.message); loadSellerOrders(); }
+};
+
+/* ================= CUSTOMER ================= */
+let stores = [], products = [], cart = {}, curStore = null, cat = 'All', term = '';
+const cartLines = () => Object.entries(cart).map(([id, qty]) => ({ p: products.find(x => x.id === id), qty })).filter(l => l.p);
+const cartTotal = () => cartLines().reduce((s, l) => s + l.p.price * l.qty, 0);
+
+async function initCustomer() {
+  try { stores = (await api('GET', '/api/stores')).stores; } catch { stores = []; }
+  if (!curStore || !stores.some(s => s.id === curStore)) curStore = stores[0] && stores[0].id;
+  $('storeSel').innerHTML = stores.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('') || '<option>No stores yet</option>';
+  if (curStore) $('storeSel').value = curStore;
+  await loadProducts();
+}
+async function loadProducts() {
+  products = curStore ? (await api('GET', `/api/stores/${curStore}/products`)).products : [];
+  Object.keys(cart).forEach(id => { const p = products.find(x => x.id === id); if (!p) delete cart[id]; else cart[id] = Math.min(cart[id], p.stock); if (cart[id] <= 0) delete cart[id]; });
+  const cats = ['All', ...new Set(products.map(p => p.cat))]; if (!cats.includes(cat)) cat = 'All';
+  $('catSel').innerHTML = cats.map(c => `<option>${esc(c)}</option>`).join(''); $('catSel').value = cat;
+  renderShop();
+}
+function renderShop() {
+  const s = stores.find(x => x.id === curStore);
+  $('storeInfo').textContent = s ? `Pickup at ${s.name} – ${s.address}` : 'No stores are open yet.';
+  const list = products.filter(p => (cat === 'All' || p.cat === cat) && p.name.toLowerCase().includes(term.toLowerCase()));
+  $('grid').innerHTML = list.map(p => {
+    const left = p.stock - (cart[p.id] || 0), cls = left <= 0 ? 'out' : left <= 3 ? 'low' : 'ok';
+    return `<div class="product"><div class="pic">${picHTML(p)}</div>
+      <div class="name">${esc(p.name)}</div><div class="cat">${esc(p.cat)}</div><div class="price">${money(p.price)}</div>
+      <div class="stock ${cls}">${left <= 0 ? 'Out of stock' : left <= 3 ? `Only ${left} left` : 'In stock'}</div>
+      <button class="primary" data-add="${esc(p.id)}" ${left <= 0 ? 'disabled' : ''}>Add to cart</button></div>`;
+  }).join('') || '<p class="muted">No products found.</p>';
+  renderCart();
+}
+function renderCart() {
+  const L = cartLines();
+  $('cart').innerHTML = L.length ? L.map(({ p, qty }) => `
+    <div class="line"><div class="t">${esc(p.name)}<br><span class="muted">${money(p.price)} each</span></div>
+      <div class="qty"><button data-dec="${esc(p.id)}">−</button><span>${qty}</span><button data-inc="${esc(p.id)}">+</button></div>
+      <div>${money(p.price * qty)}</div></div>`).join('') : '<p class="muted">Your cart is empty.</p>';
+  $('total').textContent = money(cartTotal()); $('checkoutBtn').disabled = !L.length;
+}
+const addCart = id => { const p = products.find(x => x.id === id); if (p && (cart[id] || 0) < p.stock) cart[id] = (cart[id] || 0) + 1; renderShop(); };
+const decCart = id => { if (--cart[id] <= 0) delete cart[id]; renderShop(); };
+$('grid').onclick = e => { if (e.target.dataset.add) addCart(e.target.dataset.add); };
+$('cart').onclick = e => { if (e.target.dataset.inc) addCart(e.target.dataset.inc); if (e.target.dataset.dec) decCart(e.target.dataset.dec); };
+$('search').oninput = e => { term = e.target.value; renderShop(); };
+$('catSel').onchange = e => { cat = e.target.value; renderShop(); };
+$('storeSel').onchange = async e => {
+  if (cartLines().length && !confirm('Switching store will empty your cart. Continue?')) { e.target.value = curStore; return; }
+  curStore = e.target.value; cart = {}; cat = 'All'; await loadProducts();
+};
+
+/* ---- checkout ---- */
+$('checkoutBtn').onclick = async () => {
+  await loadProducts();                              // refresh stock before paying
+  if (!cartLines().length) return alert('Some items in your cart just sold out.');
+  const s = stores.find(x => x.id === curStore);
+  $('coSummary').textContent = `${cartLines().reduce((a, l) => a + l.qty, 0)} item(s) · ${money(cartTotal())} · Pickup: ${s.name}`;
+  $('cPhone').value = user.phone || ''; $('coErr').textContent = '';
+  $('optOnline').hidden = !config.onlinePayments; $('optCounter').hidden = !config.payAtCounter;
+  const first = config.onlinePayments ? 'online' : 'counter';
+  document.querySelectorAll('input[name=pm]').forEach(r => r.checked = r.value === first);
+  $('checkoutDlg').showModal();
+};
+$('coCancel').onclick = () => $('checkoutDlg').close();
+
+function showDone(order, title) {
+  $('doneTitle').textContent = title;
+  $('doneMsg').textContent = order.payMode === 'online'
+    ? `Paid ${money(order.total)}. Collect from ${order.storeName}, ${order.storeAddress}.`
+    : `Items reserved at ${order.storeName}, ${order.storeAddress}. Please pay ${money(order.total)} at the counter when you collect.`;
+  $('doneCode').textContent = order.code; $('doneDlg').showModal();
+}
+function loadRazorpay() {
+  return new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve();
+    const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = resolve; s.onerror = () => reject(new Error('Could not load the payment window. Check your internet connection.')); document.head.appendChild(s);
+  });
+}
+
+$('payBtn').onclick = async () => {
+  $('coErr').textContent = ''; $('payBtn').disabled = true;
+  const payMode = document.querySelector('input[name=pm]:checked').value;
+  try {
+    if (payMode === 'online') await loadRazorpay();
+    const r = await api('POST', '/api/orders', { storeId: curStore, payMode, phone: $('cPhone').value,
+      items: cartLines().map(l => ({ productId: l.p.id, qty: l.qty })) });
+    if (payMode === 'counter') {
+      $('checkoutDlg').close(); cart = {}; showDone(r.order, '✅ Items reserved'); await loadProducts();
+    } else {
+      const o = r.order, z = r.razorpay;
+      $('checkoutDlg').close();
+      const rp = new Razorpay({
+        key: z.keyId, amount: z.amount, currency: z.currency, name: z.storeName, description: 'Order ' + o.id, order_id: z.orderId,
+        prefill: { name: user.name, email: user.email, contact: $('cPhone').value },
+        theme: { color: '#0f766e' },
+        handler: async resp => {
+          try {
+            const v = await api('POST', `/api/orders/${o.id}/verify`, resp);
+            cart = {}; showDone(v.order, '✅ Payment received'); await loadProducts();
+          } catch (er) { alert(er.message + '\nIf money was deducted, contact the store with order ' + o.id + '.'); }
+        },
+        modal: { ondismiss: async () => {                     // closed without paying: free the stock
+          try { await api('POST', `/api/orders/${o.id}/cancel`, {}); } catch {}
+          await loadProducts();
+        } },
+      });
+      rp.on('payment.failed', ev => alert('Payment failed: ' + ((ev.error && ev.error.description) || 'please try again.')));
+      rp.open();
+    }
+  } catch (err) {
+    $('coErr').textContent = err.message;
+    if (err.status === 409) loadProducts();
+  }
+  $('payBtn').disabled = false;
+};
+
+/* ---- my orders ---- */
+$('ordersBtn').onclick = async () => {
+  $('ordersList').innerHTML = '<p class="muted">Loading…</p>'; $('ordersDlg').showModal(); await renderMyOrders();
+};
+async function renderMyOrders() {
+  const list = (await api('GET', '/api/orders')).orders;
+  $('ordersList').innerHTML = list.length ? list.map(o => `
+    <div class="order" data-oid="${esc(o.id)}">
+      ${o.code ? `<span class="ocode">${esc(o.code)}</span> ` : ''}${badge(o.status)}<br>
+      ${esc(o.storeName)} · ${money(o.total)}<br>
+      <span class="muted">${o.items.map(i => `${i.qty}× ${esc(i.name)}`).join(', ')}</span>
+      ${['reserved', 'pending_payment'].includes(o.status) ? `<div class="oact"><button class="danger" data-cancel>Cancel order</button></div>` : ''}
+    </div>`).join('') : '<p class="muted">You have no orders yet.</p>';
+}
+$('ordersList').onclick = async e => {
+  if (!e.target.hasAttribute('data-cancel')) return;
+  const id = e.target.closest('.order').dataset.oid;
+  if (!confirm('Cancel this order?')) return;
+  try { await api('POST', `/api/orders/${id}/cancel`, {}); await renderMyOrders(); await loadProducts(); } catch (er) { alert(er.message); }
+};
+
+/* ================= start ================= */
+(async function init() {
+  try { config = await api('GET', '/api/config'); } catch {}
+  try { user = (await api('GET', '/api/me')).user; showApp(); }
+  catch { $('auth').hidden = false; syncAuthUI(); }
+})();
+</script>
+</body>
+</html>

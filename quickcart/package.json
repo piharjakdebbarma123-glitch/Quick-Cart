@@ -1,0 +1,13 @@
+{
+  "name": "quickcart",
+  "version": "1.0.0",
+  "description": "Click & collect shop: customers order online, collect in store. Razorpay online payment or pay at counter.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings --env-file-if-exists=.env server.js",
+    "test": "node --no-warnings test.js"
+  },
+  "engines": { "node": ">=22.9" },
+  "license": "UNLICENSED",
+  "private": true
+}
